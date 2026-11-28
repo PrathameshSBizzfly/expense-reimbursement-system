@@ -1,0 +1,101 @@
+// Prisma schema for the Expense Reimbursement System.
+// Run `npx prisma migrate dev` after changing this file.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  EMPLOYEE
+  MANAGER
+}
+
+enum ClaimStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum ReviewDecision {
+  APPROVED
+  REJECTED
+}
+
+enum ExpenseCategory {
+  TRAVEL
+  MEALS
+  ACCOMMODATION
+  TRANSPORT
+  OFFICE_SUPPLIES
+  SOFTWARE
+  TRAINING
+  OTHER
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  email     String   @unique @db.VarChar(254)
+  password  String // bcrypt hash, never returned by the API
+  role      Role     @default(EMPLOYEE)
+  managerId Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // An employee optionally reports to one manager; a manager has many employees.
+  manager   User?  @relation("ManagerEmployees", fields: [managerId], references: [id], onDelete: Restrict)
+  employees User[] @relation("ManagerEmployees")
+
+  claims         ExpenseClaim[] @relation("EmployeeClaims")
+  assignedClaims ExpenseClaim[] @relation("ManagerClaims")
+  reviews        Review[]
+
+  @@index([managerId])
+  @@index([role])
+}
+
+model ExpenseClaim {
+  id                  Int             @id @default(autoincrement())
+  employeeId          Int
+  managerId           Int
+  amount              Decimal         @db.Decimal(12, 2)
+  category            ExpenseCategory
+  date                DateTime        @db.Date
+  description         String          @db.VarChar(1000)
+  status              ClaimStatus     @default(SUBMITTED)
+  // File name inside the server uploads directory (the file itself is not stored in the DB).
+  receiptPath         String?         @db.VarChar(255)
+  receiptOriginalName String?         @db.VarChar(255)
+  receiptMimeType     String?         @db.VarChar(100)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  employee User    @relation("EmployeeClaims", fields: [employeeId], references: [id], onDelete: Restrict)
+  manager  User    @relation("ManagerClaims", fields: [managerId], references: [id], onDelete: Restrict)
+  review   Review?
+
+  @@index([employeeId, createdAt])
+  @@index([managerId, status])
+  @@index([status])
+}
+
+model Review {
+  id         Int            @id @default(autoincrement())
+  // @unique guarantees at most ONE decision per claim at the database level.
+  claimId    Int            @unique
+  reviewerId Int
+  decision   ReviewDecision
+  note       String?        @db.VarChar(500)
+  timestamp  DateTime       @default(now())
+
+  claim    ExpenseClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  reviewer User         @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([reviewerId, timestamp])
+}
