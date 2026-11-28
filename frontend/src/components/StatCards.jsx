@@ -1,23 +1,29 @@
 import { CheckCircle2, Clock, Wallet, XCircle } from 'lucide-react';
 import { formatCurrency } from '../utils/format.js';
 
+const TONES = {
+  indigo: { chip: 'from-indigo-500 to-violet-500 shadow-indigo-500/30', glow: 'bg-indigo-400' },
+  emerald: { chip: 'from-emerald-500 to-teal-500 shadow-emerald-500/30', glow: 'bg-emerald-400' },
+  amber: { chip: 'from-amber-400 to-orange-500 shadow-amber-500/30', glow: 'bg-amber-400' },
+  red: { chip: 'from-rose-500 to-red-500 shadow-red-500/30', glow: 'bg-rose-400' },
+};
+
 function StatCard({ label, value, icon: Icon, tone, sub }) {
-  const tones = {
-    indigo: 'bg-indigo-50 text-indigo-600',
-    emerald: 'bg-emerald-50 text-emerald-600',
-    amber: 'bg-amber-50 text-amber-600',
-    red: 'bg-red-50 text-red-600',
-  };
+  const t = TONES[tone];
   return (
-    <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium text-slate-500 sm:text-sm">{label}</p>
-        <span className={`shrink-0 rounded-lg p-1.5 sm:p-2 ${tones[tone]}`}>
-          <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
+    <div className="group relative min-w-0 overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[var(--shadow-card)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] sm:p-5">
+      {/* Soft accent glow */}
+      <div className={`pointer-events-none absolute -top-10 -right-10 h-28 w-28 rounded-full opacity-[0.12] blur-2xl transition-opacity duration-300 group-hover:opacity-25 ${t.glow}`} aria-hidden="true" />
+      <div className="relative flex items-start justify-between gap-2">
+        <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{label}</p>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg sm:h-10 sm:w-10 ${t.chip}`}>
+          <Icon className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
         </span>
       </div>
-      <p className="mt-2 text-lg font-semibold tracking-tight break-words text-slate-900 tabular-nums sm:text-2xl">{value}</p>
-      {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
+      <p className="relative mt-3 font-display text-xl font-extrabold tracking-tight break-words text-slate-900 tabular-nums sm:text-[28px] sm:leading-9">
+        {value}
+      </p>
+      {sub && <p className="relative mt-1 text-xs text-slate-500">{sub}</p>}
     </div>
   );
 }
@@ -25,7 +31,7 @@ function StatCard({ label, value, icon: Icon, tone, sub }) {
 /** The four summary cards shown on every dashboard (values come from the API). 2×2 on phones. */
 export default function StatCards({ summary }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <div className="stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       <StatCard
         label="Total submitted"
         value={formatCurrency(summary.totalSubmittedAmount)}

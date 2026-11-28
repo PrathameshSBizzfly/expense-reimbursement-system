@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, CheckCircle2, Eye, EyeOff, KeyRound, Receipt, ShieldCheck, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Eye, EyeOff, KeyRound, ShieldCheck, XCircle } from 'lucide-react';
 import { Button, ErrorAlert, Field, Input, LoadingState } from '../components/ui.jsx';
 import { getErrorMessage, getFieldErrors } from '../services/api.js';
 import { invitationService } from '../services/index.js';
+import AuthLayout from '../layouts/AuthLayout.jsx';
 import { ROLE_LABELS, formatDateTime } from '../utils/format.js';
 
 const RULES = [
@@ -14,19 +15,7 @@ const RULES = [
 const REDIRECT_SECONDS = 5;
 
 function Shell({ children }) {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-md">
-        <div className="mb-6 flex items-center justify-center gap-2.5">
-          <span className="rounded-lg bg-indigo-600 p-1.5">
-            <Receipt className="h-5 w-5 text-white" />
-          </span>
-          <span className="text-lg font-semibold tracking-tight text-slate-900">ExpenseFlow</span>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
+  return <AuthLayout>{children}</AuthLayout>;
 }
 
 /**
@@ -108,7 +97,7 @@ export default function AcceptInvitationPage() {
   if (done) {
     return (
       <Shell>
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm" role="status">
+        <div className="rounded-2xl border border-slate-200/70 bg-white p-8 text-center shadow-[var(--shadow-card)]" role="status">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100">
             <CheckCircle2 className="h-6 w-6 text-emerald-600" />
           </span>
@@ -120,7 +109,7 @@ export default function AcceptInvitationPage() {
             to="/login"
             state={{ activatedEmail: done }}
             replace
-            className="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+            className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 text-sm font-semibold text-white shadow-[var(--shadow-glow)] hover:from-indigo-500 hover:to-violet-500"
           >
             Go to sign in
           </Link>
@@ -133,7 +122,7 @@ export default function AcceptInvitationPage() {
   if (loadError) {
     return (
       <Shell>
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <div className="rounded-2xl border border-slate-200/70 bg-white p-8 text-center shadow-[var(--shadow-card)]">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
             <XCircle className="h-6 w-6 text-red-600" />
           </span>
@@ -149,7 +138,7 @@ export default function AcceptInvitationPage() {
 
   return (
     <Shell>
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="rounded-2xl border border-slate-200/70 bg-white shadow-[var(--shadow-card)]">
         <div className="border-b border-slate-200 p-6 sm:p-8">
           <h1 className="text-xl font-semibold text-slate-900">Welcome, {invite.name.split(' ')[0]}!</h1>
           <p className="mt-1 text-sm text-slate-600">Create a password to activate your account.</p>

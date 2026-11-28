@@ -1,3 +1,4 @@
+import { categoryIcon } from '../utils/categoryIcons.js';
 import { categoryLabel, claimNumber, formatCurrency, formatDate, formatDateTime } from '../utils/format.js';
 import ReceiptViewer from './ReceiptViewer.jsx';
 import { Card, CardHeader, StatusBadge } from './ui.jsx';
@@ -5,9 +6,18 @@ import { Card, CardHeader, StatusBadge } from './ui.jsx';
 function Detail({ label, children, className = '' }) {
   return (
     <div className={className}>
-      <dt className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</dt>
-      <dd className="mt-1 text-sm break-words text-slate-900">{children}</dd>
+      <dt className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{label}</dt>
+      <dd className="mt-1 text-sm font-medium break-words text-slate-900">{children}</dd>
     </div>
+  );
+}
+
+function CategoryIcon({ category }) {
+  const { icon: Icon, tint } = categoryIcon(category);
+  return (
+    <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-sm ring-1 ring-white ${tint}`} aria-hidden="true">
+      <Icon className="h-6 w-6" />
+    </span>
   );
 }
 
@@ -26,10 +36,18 @@ export default function ClaimDetails({ claim, sidebar }) {
           description={`Submitted ${formatDateTime(claim.createdAt)}`}
           action={<StatusBadge status={claim.status} />}
         />
+        {/* Amount highlight */}
+        <div className="relative m-4 mb-0 overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-violet-50 p-4 ring-1 ring-indigo-100 sm:m-5 sm:mb-0 sm:p-5">
+          <div className="pointer-events-none absolute -top-10 -right-6 h-32 w-32 rounded-full bg-violet-200/40 blur-2xl" aria-hidden="true" />
+          <div className="relative flex items-center gap-4">
+            <CategoryIcon category={claim.category} />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Amount</p>
+              <p className="font-display text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums">{formatCurrency(claim.amount)}</p>
+            </div>
+          </div>
+        </div>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-5 p-4 sm:p-5">
-          <Detail label="Amount" className="col-span-2 sm:col-span-1">
-            <span className="text-xl font-semibold tabular-nums">{formatCurrency(claim.amount)}</span>
-          </Detail>
           <Detail label="Category">{categoryLabel(claim.category)}</Detail>
           <Detail label="Expense date">{formatDate(claim.date)}</Detail>
           <Detail label="Employee">

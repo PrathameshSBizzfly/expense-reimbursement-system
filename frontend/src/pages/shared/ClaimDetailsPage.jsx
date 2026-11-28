@@ -22,7 +22,7 @@ export default function ClaimDetailsPage({ backTo, canEdit = false }) {
           editable && (
             <Link
               to={`/employee/claims/${id}/edit`}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 ring-inset transition-colors hover:bg-slate-50"
             >
               <Pencil className="h-4 w-4" />
               Edit claim

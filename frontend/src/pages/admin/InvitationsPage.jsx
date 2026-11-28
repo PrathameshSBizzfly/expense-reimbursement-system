@@ -101,7 +101,7 @@ export default function InvitationsPage() {
         title="Invitations"
         description="Track account invitations, delivery problems and expiry. Resending creates a new link and disables the old one."
         action={
-          <Link to="/admin/users/new" className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+          <Link to="/admin/users/new" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-[var(--shadow-glow)] transition-all hover:-translate-y-px hover:from-indigo-500 hover:to-violet-500">
             <UserPlus className="h-4 w-4" />
             Invite user
           </Link>

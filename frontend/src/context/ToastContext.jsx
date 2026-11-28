@@ -34,17 +34,23 @@ export function ToastProvider({ children }) {
           <div
             key={t.id}
             role="status"
-            className={`flex items-start gap-3 rounded-lg border bg-white p-4 shadow-lg ${
-              t.type === 'error' ? 'border-red-200' : 'border-emerald-200'
-            }`}
+            className="relative flex animate-fade-up items-start gap-3 overflow-hidden rounded-2xl border border-slate-200/70 bg-white/95 p-4 pl-5 shadow-2xl shadow-slate-900/10 backdrop-blur"
           >
+            <span
+              className={`absolute inset-y-0 left-0 w-1 ${t.type === 'error' ? 'bg-gradient-to-b from-rose-500 to-red-600' : 'bg-gradient-to-b from-emerald-400 to-teal-500'}`}
+              aria-hidden="true"
+            />
             {t.type === 'error' ? (
-              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-50">
+                <AlertCircle className="h-[18px] w-[18px] text-red-600" />
+              </span>
             ) : (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50">
+                <CheckCircle2 className="h-[18px] w-[18px] text-emerald-600" />
+              </span>
             )}
-            <p className="flex-1 text-sm text-slate-700">{t.message}</p>
-            <button onClick={() => dismiss(t.id)} className="text-slate-400 hover:text-slate-600" aria-label="Dismiss">
+            <p className="flex-1 pt-1 text-sm font-medium text-slate-700">{t.message}</p>
+            <button onClick={() => dismiss(t.id)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Dismiss">
               <X className="h-4 w-4" />
             </button>
           </div>
