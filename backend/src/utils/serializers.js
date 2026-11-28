@@ -4,6 +4,8 @@ export const publicUserSelect = {
   name: true,
   email: true,
   role: true,
+  status: true,
+  activatedAt: true,
   managerId: true,
   createdAt: true,
   updatedAt: true,

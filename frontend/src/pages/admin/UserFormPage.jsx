@@ -9,9 +9,11 @@ import {
   Info,
   KeyRound,
   Mail,
+  MailCheck,
+  RefreshCw,
   Save,
+  Send,
   ShieldCheck,
-  UserPlus,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -21,6 +23,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { getErrorMessage, getFieldErrors } from '../../services/api.js';
 import { adminService } from '../../services/index.js';
+import { formatDateTime } from '../../utils/format.js';
 
 const EMPTY = { name: '', email: '', password: '', role: 'EMPLOYEE', managerId: '' };
 
@@ -60,14 +63,14 @@ const PASSWORD_RULES = [
   { label: 'Contains a number', test: (p) => /[0-9]/.test(p) },
 ];
 
-function validate(form, isEdit) {
+function validate(form, { passwordAllowed }) {
   const errors = {};
   if (form.name.trim().length < 2) errors.name = 'Name must be at least 2 characters';
   if (!form.email.trim()) errors.email = 'Email is required';
   else if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) errors.email = 'Enter a valid email address';
-  if (!isEdit || form.password) {
-    if (!form.password) errors.password = 'Password is required';
-    else if (!PASSWORD_RULES.every((r) => r.test(form.password))) errors.password = 'Password does not meet the requirements';
+  // New users choose their own password from the invitation email; admins can only reset an ACTIVE user's password.
+  if (passwordAllowed && form.password) {
+    if (!PASSWORD_RULES.every((r) => r.test(form.password))) errors.password = 'Password does not meet the requirements';
   }
   if (form.role === 'EMPLOYEE' && !form.managerId) errors.managerId = 'Select the manager this employee reports to';
   return errors;
@@ -92,7 +95,7 @@ function RolePicker({ value, onChange, disabledRoles }) {
   return (
     <fieldset>
       <legend className="sr-only">Role</legend>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {ROLES.map((role) => {
           const selected = value === role.value;
           const disabledReason = disabledRoles[role.value];
@@ -155,6 +158,40 @@ function Notice({ tone = 'info', children }) {
   );
 }
 
+/** Invitation status for a user who hasn't activated their account yet. */
+function InvitationPanel({ invitation, onResend, resending }) {
+  const expired = invitation && new Date(invitation.expiresAt) <= new Date();
+  const failed = invitation?.emailStatus === 'FAILED';
+  const tone = expired || failed ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-slate-50';
+  return (
+    <div className={`rounded-xl border p-4 ${tone}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <MailCheck className="h-4 w-4 text-slate-500" />
+            Waiting for the user to accept their invitation
+          </p>
+          {invitation ? (
+            <ul className="mt-2 space-y-1 text-xs text-slate-600">
+              <li>Sent {formatDateTime(invitation.createdAt)}</li>
+              <li className={expired ? 'font-medium text-red-600' : ''}>
+                {expired ? 'Expired' : 'Expires'} {formatDateTime(invitation.expiresAt)}
+              </li>
+              {failed && <li className="font-medium text-red-600">Email could not be delivered{invitation.emailError ? `: ${invitation.emailError}` : ''}</li>}
+            </ul>
+          ) : (
+            <p className="mt-1 text-xs text-slate-600">No active invitation.</p>
+          )}
+        </div>
+        <Button type="button" variant={expired || failed ? 'primary' : 'secondary'} size="sm" icon={RefreshCw} loading={resending} onClick={onResend}>
+          Resend invitation
+        </Button>
+      </div>
+      <p className="mt-3 text-xs text-slate-500">Resending emails a new link and disables the previous one. Passwords are set by the user, not by admins.</p>
+    </div>
+  );
+}
+
 /**
  * Create a new user, or edit an existing one.
  * Manager assignment rules (also enforced by the API):
@@ -205,6 +242,24 @@ export default function UserFormPage() {
   }, [id, isEdit]);
 
   const editingSelf = isEdit && Number(id) === me.id;
+  const isPendingUser = isEdit && original?.status === 'PENDING';
+  const passwordAllowed = isEdit && !isPendingUser;
+  const currentInvitation = original?.invitations?.[0];
+  const [resending, setResending] = useState(false);
+
+  async function resendInvitation() {
+    setResending(true);
+    try {
+      const result = await adminService.resendInvitation(original.id);
+      if (result.email.sent) toast.success(`New invitation sent to ${original.email}`);
+      else toast.error(result.message);
+      setOriginal((o) => ({ ...o, invitations: [result.invitation] }));
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not resend the invitation'));
+    } finally {
+      setResending(false);
+    }
+  }
   const teamSize = original?.role === 'MANAGER' ? original._count?.employees ?? 0 : 0;
 
   // Roles that cannot be selected, with the reason shown on hover.
@@ -233,7 +288,7 @@ export default function UserFormPage() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const found = validate(form, isEdit);
+    const found = validate(form, { passwordAllowed });
     setErrors(found);
     setSubmitError('');
     if (Object.keys(found).length) return;
@@ -243,15 +298,21 @@ export default function UserFormPage() {
       email: form.email.trim(),
       role: form.role,
       managerId: form.role === 'EMPLOYEE' ? Number(form.managerId) : null,
-      ...(form.password && { password: form.password }),
+      ...(passwordAllowed && form.password && { password: form.password }),
     };
 
     setSaving(true);
     try {
-      if (isEdit) await adminService.updateUser(id, payload);
-      else await adminService.createUser(payload);
-      toast.success(isEdit ? `${payload.name} was updated` : `${payload.name} was added as ${form.role.toLowerCase()}`);
-      navigate('/admin/users');
+      if (isEdit) {
+        await adminService.updateUser(id, payload);
+        toast.success(`${payload.name} was updated`);
+      } else {
+        const result = await adminService.createUser(payload);
+        // Be honest: the account exists either way, but say whether the email really went out.
+        if (result.email.sent) toast.success(`Invitation sent to ${payload.email}`);
+        else toast.error(result.message);
+      }
+      navigate(isEdit ? '/admin/users' : '/admin/invitations');
     } catch (err) {
       setErrors(getFieldErrors(err));
       setSubmitError(getErrorMessage(err, 'Could not save the user'));
@@ -266,9 +327,9 @@ export default function UserFormPage() {
     <>
       <PageHeader
         back={<BackLink to="/admin/users" label="Back to users" />}
-        title={isEdit ? 'Edit user' : 'Add a new user'}
+        title={isEdit ? 'Edit user' : 'Invite a new user'}
         description={
-          isEdit ? 'Update account details, role or reporting line.' : 'Create an account and choose who this person reports to.'
+          isEdit ? 'Update account details, role or reporting line.' : 'Create the account and email an invitation so they can set their own password.'
         }
       />
 
@@ -277,14 +338,14 @@ export default function UserFormPage() {
       ) : loadError ? (
         <ErrorAlert message={loadError} />
       ) : (
-        <form onSubmit={handleSubmit} noValidate className="grid gap-6 lg:grid-cols-3">
+        <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
             <ErrorAlert message={submitError} />
 
             {/* 1. Account details */}
             <Card className="p-6">
               <SectionTitle step="1" title="Account details" description="Used to sign in and shown across the app." />
-              <div className="mt-6 grid gap-5 sm:grid-cols-2">
+              <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <Field label="Full name" htmlFor="name" error={errors.name} required>
                     <Input id="name" value={form.name} onChange={update('name')} error={errors.name} placeholder="e.g. Ananya Singh" autoComplete="off" />
@@ -307,52 +368,63 @@ export default function UserFormPage() {
                     </div>
                   </Field>
                 </div>
-                <div className="sm:col-span-2">
-                  <Field
-                    label={isEdit ? 'New password' : 'Password'}
-                    htmlFor="password"
-                    error={errors.password}
-                    hint={isEdit ? 'Leave blank to keep the current password.' : undefined}
-                    required={!isEdit}
-                  >
-                    <div className="relative">
-                      <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <Input
-                        id="password"
-                        type={showPassword ? 'text' : 'password'}
-                        value={form.password}
-                        onChange={update('password')}
-                        error={errors.password}
-                        className="pr-10 pl-9"
-                        autoComplete="new-password"
-                        placeholder={isEdit ? '••••••••' : 'Create a password'}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((s) => !s)}
-                        className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      >
-                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  </Field>
-                  {(!isEdit || form.password) && (
-                    <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1" aria-label="Password requirements">
-                      {PASSWORD_RULES.map((rule) => {
-                        const ok = rule.test(form.password);
-                        return (
-                          <li key={rule.label} className={`flex items-center gap-1.5 text-xs ${ok ? 'text-emerald-600' : 'text-slate-500'}`}>
-                            <span className={`flex h-3.5 w-3.5 items-center justify-center rounded-full ${ok ? 'bg-emerald-100' : 'bg-slate-100'}`}>
-                              {ok && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
-                            </span>
-                            {rule.label}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
+                {passwordAllowed ? (
+                  <div className="sm:col-span-2">
+                    <Field label="New password" htmlFor="password" error={errors.password} hint="Leave blank to keep the current password.">
+                      <div className="relative">
+                        <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <Input
+                          id="password"
+                          type={showPassword ? 'text' : 'password'}
+                          value={form.password}
+                          onChange={update('password')}
+                          error={errors.password}
+                          className="pr-10 pl-9"
+                          autoComplete="new-password"
+                          placeholder="••••••••"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((s) => !s)}
+                          className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    </Field>
+                    {form.password && (
+                      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1" aria-label="Password requirements">
+                        {PASSWORD_RULES.map((rule) => {
+                          const ok = rule.test(form.password);
+                          return (
+                            <li key={rule.label} className={`flex items-center gap-1.5 text-xs ${ok ? 'text-emerald-600' : 'text-slate-500'}`}>
+                              <span className={`flex h-3.5 w-3.5 items-center justify-center rounded-full ${ok ? 'bg-emerald-100' : 'bg-slate-100'}`}>
+                                {ok && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
+                              </span>
+                              {rule.label}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                ) : isPendingUser ? (
+                  <div className="sm:col-span-2">
+                    <InvitationPanel invitation={currentInvitation} onResend={resendInvitation} resending={resending} />
+                  </div>
+                ) : (
+                  <div className="sm:col-span-2">
+                    <Notice>
+                      <span className="flex items-start gap-2">
+                        <span>
+                          An <strong>invitation email</strong> will be sent to this address. The person sets their own password from the
+                          link, which is valid for 24 hours. You never need to share a password.
+                        </span>
+                      </span>
+                    </Notice>
+                  </div>
+                )}
               </div>
             </Card>
 
@@ -390,7 +462,7 @@ export default function UserFormPage() {
                           <option value="">Select a manager…</option>
                           {managers.map((m) => (
                             <option key={m.id} value={m.id}>
-                              {m.name} · {m._count?.employees ?? 0} in team
+                              {m.name} · {m._count?.employees ?? 0} in team{m.status === 'PENDING' ? ' · invitation pending' : ''}
                             </option>
                           ))}
                         </Select>
@@ -457,8 +529,8 @@ export default function UserFormPage() {
                 )}
               </dl>
               <div className="mt-6 flex flex-col gap-2">
-                <Button type="submit" loading={saving} icon={isEdit ? Save : UserPlus} className="w-full">
-                  {isEdit ? 'Save changes' : 'Create user'}
+                <Button type="submit" loading={saving} icon={isEdit ? Save : Send} className="w-full">
+                  {isEdit ? 'Save changes' : 'Create Account & Send Invitation'}
                 </Button>
                 <Link
                   to="/admin/users"

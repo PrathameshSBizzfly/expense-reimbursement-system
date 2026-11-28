@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
+  Bell,
   ClipboardCheck,
   FilePlus2,
   FileText,
@@ -8,28 +9,37 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MailPlus,
   Receipt,
+  UserRound,
   Users,
   X,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext.jsx';
+import NotificationBell from '../components/NotificationBell.jsx';
 import { RoleBadge } from '../components/ui.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { NotificationProvider, useNotifications } from '../context/NotificationContext.jsx';
 
 const NAV = {
   ADMIN: [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/admin/users', label: 'Users', icon: Users },
+    { to: '/admin/invitations', label: 'Invitations', icon: MailPlus },
     { to: '/admin/claims', label: 'All claims', icon: FileText },
+    { to: '/admin/notifications', label: 'Notifications', icon: Bell, badge: true },
   ],
   EMPLOYEE: [
     { to: '/employee', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/employee/claims/new', label: 'Submit expense', icon: FilePlus2 },
     { to: '/employee/claims', label: 'My claims', icon: FileText, end: true },
+    { to: '/employee/notifications', label: 'Notifications', icon: Bell, badge: true },
   ],
   MANAGER: [
     { to: '/manager', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/manager/queue', label: 'Pending review', icon: ClipboardCheck },
     { to: '/manager/history', label: 'Review history', icon: History },
+    { to: '/manager/team', label: 'My team', icon: UserRound },
+    { to: '/manager/notifications', label: 'Notifications', icon: Bell, badge: true },
   ],
 };
 
@@ -43,9 +53,10 @@ function initials(name = '') {
 }
 
 function Sidebar({ items, onNavigate }) {
+  const { unreadCount } = useNotifications();
   return (
     <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
-      {items.map(({ to, label, icon: Icon, end }) => (
+      {items.map(({ to, label, icon: Icon, end, badge }) => (
         <NavLink
           key={to}
           to={to}
@@ -58,7 +69,12 @@ function Sidebar({ items, onNavigate }) {
           }
         >
           <Icon className="h-5 w-5" />
-          {label}
+          <span className="flex-1">{label}</span>
+          {badge && unreadCount > 0 && (
+            <span className="rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] leading-none font-semibold text-white">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -76,7 +92,16 @@ function Brand() {
   );
 }
 
+// The provider wraps the whole signed-in layout so the bell, sidebar and pages share one unread count.
 export default function AppLayout() {
+  return (
+    <NotificationProvider>
+      <AppShell />
+    </NotificationProvider>
+  );
+}
+
+function AppShell() {
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
@@ -114,25 +139,32 @@ export default function AppLayout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
-          <div className="flex items-center gap-3">
-            <button className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur sm:gap-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <button className="shrink-0 rounded-md p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
               <Menu className="h-5 w-5" />
             </button>
-            <span className="text-sm font-medium text-slate-500">{topLabel}</span>
+            <span className="truncate text-sm font-medium text-slate-500">{topLabel}</span>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium text-slate-900">{user.name}</p>
-              <p className="text-xs text-slate-500">{user.email}</p>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+            <div className="hidden max-w-[16rem] text-right md:block">
+              <p className="truncate text-sm font-medium text-slate-900">{user.name}</p>
+              <p className="truncate text-xs text-slate-500">{user.email}</p>
             </div>
-            <RoleBadge role={user.role} />
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
+            <NotificationBell />
+            <span className="hidden min-[400px]:inline-flex">
+              <RoleBadge role={user.role} />
+            </span>
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700"
+              title={`${user.name} (${user.email})`}
+            >
               {initials(user.name)}
             </span>
             <button
               onClick={logout}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              aria-label="Log out"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             >
               <LogOut className="h-4 w-4" />
               <span className="hidden sm:inline">Log out</span>
@@ -140,7 +172,7 @@ export default function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-8 sm:px-6 lg:px-8">
+        <main className="flex-1 px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
           <div className="mx-auto max-w-7xl">
             <Outlet />
           </div>

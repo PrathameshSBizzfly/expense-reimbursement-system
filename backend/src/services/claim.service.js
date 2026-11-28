@@ -2,6 +2,7 @@ import { prisma } from '../config/prisma.js';
 import { ApiError } from '../utils/ApiError.js';
 import { buildPagination, getPaging } from '../utils/pagination.js';
 import { claimInclude, toClaimDTO } from '../utils/serializers.js';
+import * as events from './events.service.js';
 import { deleteReceiptFile } from './file.service.js';
 
 function receiptData(file) {
@@ -44,6 +45,9 @@ export async function createClaim(employee, data, file) {
     },
     include: claimInclude,
   });
+
+  // After the claim is saved: confirm to the employee + ask their current manager to review.
+  await events.claimSubmitted(claim.id);
   return toClaimDTO(claim);
 }
 
@@ -107,5 +111,6 @@ export async function updateClaim(employee, id, data, file) {
   if (file && claim.receiptPath) await deleteReceiptFile(claim.receiptPath);
 
   const updated = await prisma.expenseClaim.findUnique({ where: { id }, include: claimInclude });
+  await events.claimUpdated(id);
   return toClaimDTO(updated);
 }

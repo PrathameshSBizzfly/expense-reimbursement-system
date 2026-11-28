@@ -23,5 +23,6 @@ export const testEnv = {
   UPLOAD_DIR: 'tests/.uploads',
   BCRYPT_ROUNDS: '4',
   AUTH_RATE_LIMIT_MAX: '1000',
+  INVITE_RATE_LIMIT_MAX: '1000',
   JWT_SECRET: process.env.JWT_SECRET || 'test-secret-that-is-at-least-32-characters-long',
 };

@@ -39,25 +39,118 @@ enum ExpenseCategory {
 }
 
 model User {
-  id        Int      @id @default(autoincrement())
-  name      String   @db.VarChar(100)
-  email     String   @unique @db.VarChar(254)
-  password  String // bcrypt hash, never returned by the API
-  role      Role     @default(EMPLOYEE)
-  managerId Int?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          Int        @id @default(autoincrement())
+  name        String     @db.VarChar(100)
+  email       String     @unique @db.VarChar(254)
+  // bcrypt hash, never returned by the API. NULL until an invited user activates their account.
+  password    String?
+  role        Role       @default(EMPLOYEE)
+  // PENDING = invited, cannot log in yet. Existing users default to ACTIVE.
+  status      UserStatus @default(ACTIVE)
+  activatedAt DateTime?
+  managerId   Int?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 
   // An employee optionally reports to one manager; a manager has many employees.
   manager   User?  @relation("ManagerEmployees", fields: [managerId], references: [id], onDelete: Restrict)
   employees User[] @relation("ManagerEmployees")
 
-  claims         ExpenseClaim[] @relation("EmployeeClaims")
-  assignedClaims ExpenseClaim[] @relation("ManagerClaims")
-  reviews        Review[]
+  claims          ExpenseClaim[] @relation("EmployeeClaims")
+  assignedClaims  ExpenseClaim[] @relation("ManagerClaims")
+  reviews         Review[]
+  invitations     Invitation[]   @relation("InvitedUser")
+  sentInvitations Invitation[]   @relation("InvitedBy")
+  notifications   Notification[]
 
   @@index([managerId])
   @@index([role])
+  @@index([status])
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+}
+
+enum EmailStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+
+enum NotificationType {
+  CLAIM_SUBMITTED
+  CLAIM_APPROVED
+  CLAIM_REJECTED
+  CLAIM_STATUS_UPDATED
+  NEW_CLAIM_TO_REVIEW
+  EMPLOYEE_ASSIGNED
+  ACCOUNT_ACTIVATED
+  USER_ACTIVATED
+  SYSTEM_WARNING
+}
+
+/// One invitation link sent to a pending user. Only a SHA-256 hash of the token is stored.
+model Invitation {
+  id          Int         @id @default(autoincrement())
+  userId      Int
+  invitedById Int?
+  tokenHash   String      @unique @db.Char(64)
+  expiresAt   DateTime
+  createdAt   DateTime    @default(now()) // = sent date
+  usedAt      DateTime? // set when the user activates (single use)
+  revokedAt   DateTime? // set when a newer invitation replaces this one
+  emailStatus EmailStatus @default(PENDING)
+  emailError  String?     @db.VarChar(255) // friendly reason, never raw SMTP output
+
+  user      User  @relation("InvitedUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy User? @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+/// In-app notification for exactly one recipient.
+model Notification {
+  id              Int              @id @default(autoincrement())
+  recipientId     Int
+  type            NotificationType
+  title           String           @db.VarChar(150)
+  message         String           @db.VarChar(1000)
+  relatedEntityId Int?
+  link            String?          @db.VarChar(255) // frontend path to open
+  // Identifies the business event; (recipientId, eventKey) is unique so an event can't notify twice.
+  eventKey        String           @db.VarChar(150)
+  isRead          Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  readAt          DateTime?
+
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([recipientId, eventKey])
+  @@index([recipientId, isRead, createdAt])
+}
+
+/// Outbox for emails: rows are written first, then sent (and retried) by a background worker.
+model EmailOutbox {
+  id            Int         @id @default(autoincrement())
+  dedupeKey     String      @unique @db.VarChar(200)
+  toEmail       String      @db.VarChar(254)
+  subject       String      @db.VarChar(255)
+  html          String
+  text          String
+  category      String      @db.VarChar(50) // e.g. INVITATION, CLAIM_APPROVED
+  refId         Int? // e.g. the Invitation id
+  status        EmailStatus @default(PENDING)
+  attempts      Int         @default(0)
+  lastError     String?     @db.VarChar(255)
+  nextAttemptAt DateTime    @default(now())
+  sentAt        DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([status, nextAttemptAt])
 }
 
 model ExpenseClaim {

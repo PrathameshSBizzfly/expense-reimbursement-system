@@ -46,7 +46,7 @@ export default function ClaimListView({
   return (
     <Card>
       {(!fixedStatus || searchable) && (
-        <div className="flex flex-wrap items-center justify-end gap-3 border-b border-slate-200 px-5 py-3">
+        <div className="flex items-center justify-end gap-3 border-b border-slate-200 px-4 py-3 sm:px-5">
           <FilterBar
             status={status}
             onStatusChange={changeStatus}

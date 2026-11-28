@@ -10,7 +10,7 @@ export default defineConfig({
     // Forward /api calls to the Express server so the browser sees a single origin
     // and the httpOnly auth cookie works without any extra setup.
     proxy: {
-      '/api': { target: 'http://localhost:5000', changeOrigin: true },
+      '/api': { target: process.env.API_PROXY_TARGET || 'http://localhost:5000', changeOrigin: true },
     },
   },
   test: {

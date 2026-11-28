@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma.js';
 import { ApiError } from '../utils/ApiError.js';
 import { claimInclude, toClaimDTO } from '../utils/serializers.js';
+import * as events from './events.service.js';
 
 /**
  * Approves or rejects a claim. The status change and the Review record are
@@ -28,5 +29,8 @@ export async function reviewClaim(manager, claimId, decision, note) {
     return tx.expenseClaim.findUnique({ where: { id: claimId }, include: claimInclude });
   });
 
+  // Only reached if the transaction committed. An email problem can't undo the decision:
+  // notify() never throws and emails are delivered later by the outbox worker.
+  await events.claimReviewed(claimId);
   return toClaimDTO(claim);
 }

@@ -37,6 +37,7 @@ export async function authenticate(req, _res, next) {
 
   const user = await prisma.user.findUnique({ where: { id: userId }, select: publicUserSelect });
   if (!user) throw ApiError.unauthorized('Your account no longer exists');
+  if (user.status !== 'ACTIVE') throw ApiError.unauthorized('Your account is not active');
 
   req.user = user;
   next();

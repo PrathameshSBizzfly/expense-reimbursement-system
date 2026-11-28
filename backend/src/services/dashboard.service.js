@@ -1,5 +1,6 @@
 import { prisma } from '../config/prisma.js';
 import { claimInclude, toClaimDTO } from '../utils/serializers.js';
+import { invitationStats } from './invitation.service.js';
 
 /**
  * Summary figures for the claims matching `where`, calculated in PostgreSQL.
@@ -64,5 +65,22 @@ export async function adminDashboard() {
   ]);
   const users = { ADMIN: 0, MANAGER: 0, EMPLOYEE: 0 };
   for (const r of roleCounts) users[r.role] = r._count._all;
-  return { summary, recentClaims: recent, users };
+  return { summary, recentClaims: recent, users, invitations: await invitationStats() };
+}
+
+/** Employees reporting to this manager, with their claim counts. */
+export function managerTeam(user) {
+  return prisma.user.findMany({
+    where: { managerId: user.id },
+    orderBy: { name: 'asc' },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      status: true,
+      createdAt: true,
+      activatedAt: true,
+      _count: { select: { claims: true } },
+    },
+  });
 }

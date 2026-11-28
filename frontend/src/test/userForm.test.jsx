@@ -27,7 +27,7 @@ const MANAGERS = [
 
 beforeEach(() => {
   users.mockReset().mockResolvedValue({ items: MANAGERS });
-  createUser.mockReset().mockResolvedValue({ id: 10 });
+  createUser.mockReset().mockResolvedValue({ user: { id: 10 }, email: { sent: true }, message: 'Account created and invitation sent.' });
 });
 
 function renderForm() {
@@ -37,6 +37,7 @@ function renderForm() {
         <Routes>
           <Route path="/admin/users/new" element={<UserFormPage />} />
           <Route path="/admin/users" element={<p>Users list</p>} />
+          <Route path="/admin/invitations" element={<p>Invitations list</p>} />
         </Routes>
       </MemoryRouter>
     </ToastProvider>,
@@ -46,7 +47,6 @@ function renderForm() {
 async function fillAccount() {
   await userEvent.type(await screen.findByLabelText(/full name/i), 'Ananya Singh');
   await userEvent.type(screen.getByLabelText(/work email/i), 'ananya@expense.local');
-  await userEvent.type(screen.getByLabelText(/^password/i, { selector: 'input' }), 'Welcome123');
 }
 
 describe('Add user form – manager assignment', () => {
@@ -61,7 +61,7 @@ describe('Add user form – manager assignment', () => {
   it('Employee: manager is mandatory', async () => {
     renderForm();
     await fillAccount();
-    await userEvent.click(screen.getByRole('button', { name: /create user/i }));
+    await userEvent.click(screen.getByRole('button', { name: /create account & send invitation/i }));
     expect(await screen.findByText('Select the manager this employee reports to')).toBeInTheDocument();
     expect(createUser).not.toHaveBeenCalled();
   });
@@ -70,17 +70,16 @@ describe('Add user form – manager assignment', () => {
     renderForm();
     await fillAccount();
     await userEvent.selectOptions(screen.getByLabelText(/reports to/i, { selector: 'select' }), '3');
-    await userEvent.click(screen.getByRole('button', { name: /create user/i }));
+    await userEvent.click(screen.getByRole('button', { name: /create account & send invitation/i }));
     await waitFor(() =>
       expect(createUser).toHaveBeenCalledWith({
         name: 'Ananya Singh',
         email: 'ananya@expense.local',
-        password: 'Welcome123',
         role: 'EMPLOYEE',
         managerId: 3,
       }),
     );
-    expect(await screen.findByText('Users list')).toBeInTheDocument();
+    expect(await screen.findByText('Invitations list')).toBeInTheDocument();
   });
 
   it.each([
@@ -95,7 +94,7 @@ describe('Add user form – manager assignment', () => {
     expect(screen.queryByLabelText(/reports to/i, { selector: 'select' })).not.toBeInTheDocument();
     expect(screen.getByText(notice)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: /create user/i }));
+    await userEvent.click(screen.getByRole('button', { name: /create account & send invitation/i }));
     await waitFor(() => expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ role, managerId: null })));
   });
 
@@ -109,9 +108,30 @@ describe('Add user form – manager assignment', () => {
     renderForm();
     await fillAccount();
     await userEvent.selectOptions(screen.getByLabelText(/reports to/i, { selector: 'select' }), '2');
-    await userEvent.click(screen.getByRole('button', { name: /create user/i }));
+    await userEvent.click(screen.getByRole('button', { name: /create account & send invitation/i }));
     expect(await screen.findByText('Selected manager does not exist or is not a manager')).toBeInTheDocument();
     expect(screen.getByText('Invalid manager')).toBeInTheDocument();
+  });
+
+  it('has no password field: the user sets it from the invitation', async () => {
+    renderForm();
+    await screen.findByLabelText(/full name/i);
+    expect(screen.queryByLabelText(/password/i, { selector: 'input' })).not.toBeInTheDocument();
+    expect(screen.getByText(/invitation email/i)).toBeInTheDocument();
+  });
+
+  it('tells the admin honestly when the invitation email failed', async () => {
+    createUser.mockResolvedValue({
+      user: { id: 11 },
+      email: { sent: false, reason: 'Could not connect to the email server' },
+      message: 'Account created, but the invitation email could not be sent: Could not connect to the email server. You can resend it from Invitations.',
+    });
+    renderForm();
+    await fillAccount();
+    await userEvent.selectOptions(screen.getByLabelText(/reports to/i, { selector: 'select' }), '2');
+    await userEvent.click(screen.getByRole('button', { name: /create account & send invitation/i }));
+    expect(await screen.findByText(/invitation email could not be sent/i)).toBeInTheDocument();
+    expect(screen.queryByText(/invitation sent to/i)).not.toBeInTheDocument();
   });
 
   it('warns when no managers exist yet', async () => {

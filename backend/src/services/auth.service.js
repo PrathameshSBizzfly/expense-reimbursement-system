@@ -21,9 +21,13 @@ export function signToken(user) {
 }
 
 export async function login(email, password) {
-  const record = await prisma.user.findUnique({ where: { email }, select: { id: true, password: true } });
+  const record = await prisma.user.findUnique({ where: { email }, select: { id: true, password: true, status: true } });
   const passwordOk = await bcrypt.compare(password, record?.password ?? DUMMY_HASH);
-  if (!record || !passwordOk) throw ApiError.unauthorized('Invalid email or password');
+  // Pending (invited, not yet activated) accounts have no password, so they fail here too.
+  // The message is identical in every case so it doesn't reveal which emails exist.
+  if (!record || !record.password || record.status !== 'ACTIVE' || !passwordOk) {
+    throw ApiError.unauthorized('Invalid email or password');
+  }
 
   const user = await prisma.user.findUnique({ where: { id: record.id }, select: publicUserSelect });
   return { user, token: signToken(user) };

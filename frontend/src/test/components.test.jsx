@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import ProtectedRoute from '../components/ProtectedRoute.jsx';
@@ -40,16 +40,39 @@ describe('ClaimsTable', () => {
     const claims = [
       { id: 12, category: 'MEALS', amount: 20, date: '2026-01-05', status: 'APPROVED', createdAt: '2026-01-06T10:00:00Z', employee: { name: 'Eric' }, hasReceipt: true },
     ];
-    render(
+    const { container } = render(
       <MemoryRouter>
         <ClaimsTable claims={claims} detailPath={(c) => `/employee/claims/${c.id}`} showEmployee />
       </MemoryRouter>,
     );
-    expect(screen.getByText('EXP-00012')).toBeInTheDocument();
-    expect(screen.getByText('Meals')).toBeInTheDocument();
-    expect(screen.getByText('Eric')).toBeInTheDocument();
-    expect(screen.getByText('Approved')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /view/i })).toHaveAttribute('href', '/employee/claims/12');
+    // Desktop table
+    const table = within(container.querySelector('table'));
+    expect(table.getByText('EXP-00012')).toBeInTheDocument();
+    expect(table.getByText('Meals')).toBeInTheDocument();
+    expect(table.getByText('Eric')).toBeInTheDocument();
+    expect(table.getByText('Approved')).toBeInTheDocument();
+    expect(table.getByRole('link', { name: /view/i })).toHaveAttribute('href', '/employee/claims/12');
+  });
+
+  it('renders a tappable card per claim for phones', () => {
+    const claims = [
+      { id: 7, category: 'TRAVEL', amount: 1500, date: '2026-02-01', status: 'SUBMITTED', createdAt: '2026-02-02T10:00:00Z', employee: { name: 'Rahul Verma' }, manager: { name: 'Priya Sharma' } },
+    ];
+    const { container } = render(
+      <MemoryRouter>
+        <ClaimsTable claims={claims} detailPath={(c) => `/manager/claims/${c.id}`} showEmployee showManager actionLabel="Review" />
+      </MemoryRouter>,
+    );
+    const cards = container.querySelector('ul');
+    expect(cards).toHaveClass('lg:hidden');
+    const card = within(cards).getByRole('link', { name: 'Review EXP-00007' });
+    expect(card).toHaveAttribute('href', '/manager/claims/7');
+    expect(card).toHaveTextContent('Rahul Verma');
+    expect(card).toHaveTextContent('Priya Sharma');
+    expect(card).toHaveTextContent('Travel');
+    expect(card).toHaveTextContent('Submitted');
+    expect(card).toHaveTextContent('₹1,500.00');
+    expect(container.querySelector('table').parentElement).toHaveClass('hidden', 'lg:block');
   });
 });
 

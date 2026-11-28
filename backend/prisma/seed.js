@@ -22,8 +22,8 @@ const SEED_USERS = {
 async function upsertUser({ name, email, role }, passwordHash, managerId = null) {
   return prisma.user.upsert({
     where: { email },
-    update: { name, role, managerId },
-    create: { name, email, role, managerId, password: passwordHash },
+    update: { name, role, managerId, status: 'ACTIVE' },
+    create: { name, email, role, managerId, password: passwordHash, status: 'ACTIVE', activatedAt: new Date() },
   });
 }
 

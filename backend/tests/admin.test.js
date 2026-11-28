@@ -13,40 +13,42 @@ beforeEach(async () => {
 afterAll(() => prisma.$disconnect());
 
 describe('User management', () => {
-  it('creates an employee assigned to a manager, with a hashed password', async () => {
+  it('creates a PENDING employee with no password and sends an invitation', async () => {
     const res = await admin.post('/api/admin/users').send({
       name: 'New Hire',
       email: 'New.Hire@Test.local',
-      password: 'Welcome123',
       role: 'EMPLOYEE',
       managerId: users.mgr2.id,
+      password: 'IgnoredPassword1', // admins can no longer set a password at creation
     });
     expect(res.status).toBe(201);
-    expect(res.body.data).toMatchObject({ name: 'New Hire', email: 'new.hire@test.local', role: 'EMPLOYEE', managerId: users.mgr2.id });
-    expect(res.body.data.password).toBeUndefined();
+    expect(res.body.message).toMatch(/invitation sent/);
+    expect(res.body.data.user).toMatchObject({ name: 'New Hire', email: 'new.hire@test.local', role: 'EMPLOYEE', status: 'PENDING', managerId: users.mgr2.id });
+    expect(res.body.data.invitation).toMatchObject({ status: 'PENDING', emailStatus: 'SENT' });
+    expect(res.body.data.email).toEqual({ sent: true });
+    expect(JSON.stringify(res.body)).not.toMatch(/password|tokenHash/i);
 
     const inDb = await prisma.user.findUnique({ where: { email: 'new.hire@test.local' } });
-    expect(inDb.password).not.toBe('Welcome123');
-    expect(inDb.password).toMatch(/^\$2[aby]\$/);
+    expect(inDb.password).toBeNull();
+    expect(inDb.status).toBe('PENDING');
 
-    // The new user can log in with the password the admin chose.
-    const login = await request(app).post('/api/auth/login').send({ email: 'new.hire@test.local', password: 'Welcome123' });
-    expect(login.status).toBe(200);
-    expect(login.body.data.user.role).toBe('EMPLOYEE');
+    // Not usable until the invitation is accepted.
+    const login = await request(app).post('/api/auth/login').send({ email: 'new.hire@test.local', password: 'IgnoredPassword1' });
+    expect(login.status).toBe(401);
   });
 
   it('creates managers and admins without a manager', async () => {
     const mgr = await admin
       .post('/api/admin/users')
-      .send({ name: 'Boss', email: 'boss@test.local', password: 'Manager123', role: 'MANAGER', managerId: null });
+      .send({ name: 'Boss', email: 'boss@test.local', role: 'MANAGER', managerId: null });
     expect(mgr.status).toBe(201);
-    expect(mgr.body.data).toMatchObject({ role: 'MANAGER', managerId: null });
+    expect(mgr.body.data.user).toMatchObject({ role: 'MANAGER', managerId: null, status: 'PENDING' });
 
     const adm = await admin
       .post('/api/admin/users')
-      .send({ name: 'Second Admin', email: 'admin2@test.local', password: 'Admin1234', role: 'ADMIN' });
+      .send({ name: 'Second Admin', email: 'admin2@test.local', role: 'ADMIN' });
     expect(adm.status).toBe(201);
-    expect(adm.body.data.managerId).toBeNull();
+    expect(adm.body.data.user.managerId).toBeNull();
   });
 
   it.each(['MANAGER', 'ADMIN'])('rejects assigning a manager to a new %s', async (role) => {
@@ -76,27 +78,27 @@ describe('User management', () => {
   it('rejects an employee assigned to a non-existent manager', async () => {
     const res = await admin
       .post('/api/admin/users')
-      .send({ name: 'Emp', email: 'ghost@test.local', password: 'Password1', role: 'EMPLOYEE', managerId: 999999 });
+      .send({ name: 'Emp', email: 'ghost@test.local', role: 'EMPLOYEE', managerId: 999999 });
     expect(res.status).toBe(400);
   });
 
   it('requires a valid manager for employees', async () => {
-    const noManager = await admin.post('/api/admin/users').send({ name: 'Emp', email: 'e@test.local', password: 'Password1', role: 'EMPLOYEE' });
+    const noManager = await admin.post('/api/admin/users').send({ name: 'Emp', email: 'e@test.local', role: 'EMPLOYEE' });
     expect(noManager.status).toBe(400);
 
     const notAManager = await admin
       .post('/api/admin/users')
-      .send({ name: 'Emp', email: 'e@test.local', password: 'Password1', role: 'EMPLOYEE', managerId: users.emp2.id });
+      .send({ name: 'Emp', email: 'e@test.local', role: 'EMPLOYEE', managerId: users.emp2.id });
     expect(notAManager.status).toBe(400);
     expect(notAManager.body.error.message).toMatch(/not a manager/);
   });
 
-  it('rejects duplicate emails and weak passwords', async () => {
-    const dup = await admin.post('/api/admin/users').send({ name: 'Dup', email: 'emp1@test.local', password: 'Password1', role: 'MANAGER' });
+  it('rejects duplicate emails and invalid emails', async () => {
+    const dup = await admin.post('/api/admin/users').send({ name: 'Dup', email: 'emp1@test.local', role: 'MANAGER' });
     expect(dup.status).toBe(409);
 
-    const weak = await admin.post('/api/admin/users').send({ name: 'Weak', email: 'weak@test.local', password: 'short', role: 'MANAGER' });
-    expect(weak.status).toBe(400);
+    const badEmail = await admin.post('/api/admin/users').send({ name: 'Bad', email: 'not-an-email', role: 'MANAGER' });
+    expect(badEmail.status).toBe(400);
   });
 
   it('lists users with filtering, without password hashes', async () => {
@@ -136,9 +138,9 @@ describe('User management', () => {
   });
 
   it('deletes a user without related records, but not one with claims', async () => {
-    const created = await admin.post('/api/admin/users').send({ name: 'Temp', email: 'temp@test.local', password: 'Password1', role: 'MANAGER' });
-    expect((await admin.delete(`/api/admin/users/${created.body.data.id}`)).status).toBe(200);
-    expect(await prisma.user.findUnique({ where: { id: created.body.data.id } })).toBeNull();
+    const created = await admin.post('/api/admin/users').send({ name: 'Temp', email: 'temp@test.local', role: 'MANAGER' });
+    expect((await admin.delete(`/api/admin/users/${created.body.data.user.id}`)).status).toBe(200);
+    expect(await prisma.user.findUnique({ where: { id: created.body.data.user.id } })).toBeNull();
 
     await createClaim(users.emp3);
     expect((await admin.delete(`/api/admin/users/${users.emp3.id}`)).status).toBe(409);
@@ -147,7 +149,7 @@ describe('User management', () => {
   it('non-admins cannot manage users', async () => {
     const mgr = await loginAs(users.mgr1);
     expect((await mgr.get('/api/admin/users')).status).toBe(403);
-    expect((await mgr.post('/api/admin/users').send({ name: 'X', email: 'x@test.local', password: 'Password1', role: 'ADMIN' })).status).toBe(403);
+    expect((await mgr.post('/api/admin/users').send({ name: 'X', email: 'x@test.local', role: 'ADMIN' })).status).toBe(403);
   });
 });
 

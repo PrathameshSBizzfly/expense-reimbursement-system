@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, FileText } from 'lucide-react';
+import { Download, ExternalLink, FileText } from 'lucide-react';
 import { getErrorMessage } from '../services/api.js';
 import { claimService } from '../services/index.js';
 import { useToast } from '../context/ToastContext.jsx';
@@ -67,9 +67,23 @@ export default function ReceiptViewer({ claim }) {
           <FileText className="h-4 w-4 shrink-0 text-slate-400" />
           <span className="truncate">{claim.receiptOriginalName}</span>
         </span>
-        <Button variant="secondary" size="sm" icon={Download} loading={downloading} onClick={handleDownload}>
-          Download
-        </Button>
+        <div className="flex w-full gap-2 sm:w-auto">
+          {url && (
+            // Phones often can't preview PDFs inline, so offer to open the file full screen.
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:flex-none"
+            >
+              <ExternalLink className="h-4 w-4" />
+              Open
+            </a>
+          )}
+          <Button variant="secondary" size="sm" icon={Download} loading={downloading} onClick={handleDownload} className="flex-1 sm:flex-none">
+            Download
+          </Button>
+        </div>
       </div>
       {loading && (
         <div className="flex h-40 items-center justify-center rounded-lg bg-slate-50">
@@ -80,9 +94,9 @@ export default function ReceiptViewer({ claim }) {
       {url && !loading && (
         <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
           {isPdf ? (
-            <iframe src={url} title="Receipt preview" className="h-[480px] w-full" />
+            <iframe src={url} title="Receipt preview" className="h-[60vh] max-h-[480px] min-h-[320px] w-full" />
           ) : (
-            <img src={url} alt="Receipt" className="mx-auto max-h-[480px] object-contain" />
+            <img src={url} alt="Receipt" className="mx-auto max-h-[60vh] object-contain sm:max-h-[480px]" />
           )}
         </div>
       )}

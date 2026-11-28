@@ -10,6 +10,8 @@
   }
   body {
     @apply min-h-screen;
+    /* Long unbroken text (emails, IDs, pasted strings) wraps instead of widening the page. */
+    overflow-wrap: break-word;
   }
   /* Edge/IE add their own password "reveal" eye; we provide our own toggle. */
   input::-ms-reveal,

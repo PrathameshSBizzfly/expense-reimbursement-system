@@ -129,7 +129,7 @@ export default function ClaimFormPage() {
           <form onSubmit={handleSubmit} noValidate className="space-y-5 p-6">
             <ErrorAlert message={submitError} />
 
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <Field label="Amount" htmlFor="amount" error={errors.amount} required>
                 <Input id="amount" inputMode="decimal" placeholder="0.00" value={form.amount} onChange={update('amount')} error={errors.amount} />
               </Field>

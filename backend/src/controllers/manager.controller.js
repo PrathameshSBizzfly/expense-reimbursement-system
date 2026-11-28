@@ -34,6 +34,10 @@ export async function history(req, res) {
   sendSuccess(res, await claimService.listClaims(where, paging));
 }
 
+export async function team(req, res) {
+  sendSuccess(res, await dashboardService.managerTeam(req.user));
+}
+
 export async function dashboard(req, res) {
   sendSuccess(res, await dashboardService.managerDashboard(req.user));
 }

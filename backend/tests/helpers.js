@@ -2,8 +2,49 @@ import bcrypt from 'bcrypt';
 import request from 'supertest';
 import app from '../src/app.js';
 import { prisma } from '../src/config/prisma.js';
+import { processOutbox } from '../src/services/email/outbox.service.js';
+import { setTransportForTesting } from '../src/services/email/transport.js';
 
-export { app, prisma, request };
+export { app, prisma, request, processOutbox };
+
+/**
+ * In-memory replacement for Gmail SMTP. `mailer.sent` collects delivered messages;
+ * set `mailer.fail = true` to simulate the SMTP server rejecting the login.
+ */
+export const mailer = {
+  sent: [],
+  fail: false,
+  reset() {
+    this.sent = [];
+    this.fail = false;
+  },
+  async sendMail(message) {
+    if (this.fail) {
+      const error = new Error('Invalid login: 535-5.7.8 Username and Password not accepted (secret details)');
+      error.code = 'EAUTH';
+      error.responseCode = 535;
+      throw error;
+    }
+    this.sent.push(message);
+    return { messageId: `test-${this.sent.length}` };
+  },
+  async verify() {
+    if (this.fail) throw Object.assign(new Error('auth failed'), { code: 'EAUTH' });
+    return true;
+  },
+  /** Emails sent to one address. */
+  to(email) {
+    return this.sent.filter((m) => m.to === email);
+  },
+};
+setTransportForTesting(mailer);
+
+/** Pulls the raw invitation token out of the invitation email sent to `email`. */
+export function invitationTokenFor(email) {
+  const message = mailer.to(email).findLast((m) => m.subject === 'Invitation to Expense Reimbursement System');
+  if (!message) throw new Error(`No invitation email sent to ${email}`);
+  return decodeURIComponent(/accept-invitation\?token=([A-Za-z0-9_%-]+)/.exec(message.text)[1]);
+}
 
 export const PASSWORD = 'Password@123';
 
@@ -12,6 +53,10 @@ export const PDF_BYTES = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n
 export const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
 export async function resetDatabase() {
+  mailer.reset();
+  await prisma.emailOutbox.deleteMany();
+  await prisma.notification.deleteMany();
+  await prisma.invitation.deleteMany();
   await prisma.review.deleteMany();
   await prisma.expenseClaim.deleteMany();
   await prisma.user.updateMany({ data: { managerId: null } });

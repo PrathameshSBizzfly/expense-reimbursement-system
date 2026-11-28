@@ -2,67 +2,65 @@ import { categoryLabel, claimNumber, formatCurrency, formatDate, formatDateTime 
 import ReceiptViewer from './ReceiptViewer.jsx';
 import { Card, CardHeader, StatusBadge } from './ui.jsx';
 
-function Detail({ label, children }) {
+function Detail({ label, children, className = '' }) {
   return (
-    <div>
+    <div className={className}>
       <dt className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</dt>
-      <dd className="mt-1 text-sm text-slate-900">{children}</dd>
+      <dd className="mt-1 text-sm break-words text-slate-900">{children}</dd>
     </div>
   );
 }
 
-/** Full read-only view of a claim: details, receipt and review outcome. */
+/**
+ * Full read-only view of a claim: details, receipt and review outcome.
+ * DOM order is details → sidebar (e.g. Approve/Reject) → review → receipt, so on phones
+ * the decision panel sits right under the claim summary. On large screens the
+ * sidebar and review move into a right-hand column.
+ */
 export default function ClaimDetails({ claim, sidebar }) {
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
-      <div className="space-y-6 lg:col-span-2">
-        <Card>
-          <CardHeader
-            title={claimNumber(claim.id)}
-            description={`Submitted ${formatDateTime(claim.createdAt)}`}
-            action={<StatusBadge status={claim.status} />}
-          />
-          <dl className="grid gap-5 p-5 sm:grid-cols-2">
-            <Detail label="Employee">
-              {claim.employee?.name}
-              <span className="block text-xs text-slate-500">{claim.employee?.email}</span>
-            </Detail>
-            <Detail label="Assigned manager">{claim.manager?.name}</Detail>
-            <Detail label="Amount">
-              <span className="text-lg font-semibold tabular-nums">{formatCurrency(claim.amount)}</span>
-            </Detail>
-            <Detail label="Category">{categoryLabel(claim.category)}</Detail>
-            <Detail label="Expense date">{formatDate(claim.date)}</Detail>
-            <Detail label="Last updated">{formatDateTime(claim.updatedAt)}</Detail>
-            <div className="sm:col-span-2">
-              <Detail label="Description">
-                <p className="whitespace-pre-wrap">{claim.description}</p>
-              </Detail>
-            </div>
-          </dl>
-        </Card>
+    <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-3">
+      <Card className="lg:col-span-2">
+        <CardHeader
+          title={claimNumber(claim.id)}
+          description={`Submitted ${formatDateTime(claim.createdAt)}`}
+          action={<StatusBadge status={claim.status} />}
+        />
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-5 p-4 sm:p-5">
+          <Detail label="Amount" className="col-span-2 sm:col-span-1">
+            <span className="text-xl font-semibold tabular-nums">{formatCurrency(claim.amount)}</span>
+          </Detail>
+          <Detail label="Category">{categoryLabel(claim.category)}</Detail>
+          <Detail label="Expense date">{formatDate(claim.date)}</Detail>
+          <Detail label="Employee">
+            {claim.employee?.name}
+            <span className="block text-xs break-all text-slate-500">{claim.employee?.email}</span>
+          </Detail>
+          <Detail label="Assigned manager">{claim.manager?.name}</Detail>
+          <Detail label="Description" className="col-span-2">
+            <p className="whitespace-pre-wrap">{claim.description}</p>
+          </Detail>
+          <Detail label="Last updated" className="col-span-2 sm:col-span-1">
+            {formatDateTime(claim.updatedAt)}
+          </Detail>
+        </dl>
+      </Card>
 
-        <Card>
-          <CardHeader title="Receipt" />
-          <div className="p-5">
-            <ReceiptViewer claim={claim} />
-          </div>
-        </Card>
-      </div>
-
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-6 lg:col-start-3 lg:row-span-2 lg:row-start-1">
         {sidebar}
         <Card>
           <CardHeader title="Review" />
-          <div className="p-5">
+          <div className="p-4 sm:p-5">
             {claim.review ? (
-              <dl className="space-y-4">
+              <dl className="grid grid-cols-2 gap-4 lg:grid-cols-1">
                 <Detail label="Decision">
                   <StatusBadge status={claim.review.decision} />
                 </Detail>
                 <Detail label="Reviewed by">{claim.review.reviewer?.name}</Detail>
-                <Detail label="Reviewed on">{formatDateTime(claim.review.timestamp)}</Detail>
-                <Detail label="Note">
+                <Detail label="Reviewed on" className="col-span-2 lg:col-span-1">
+                  {formatDateTime(claim.review.timestamp)}
+                </Detail>
+                <Detail label="Note" className="col-span-2 lg:col-span-1">
                   {claim.review.note ? (
                     <p className="whitespace-pre-wrap">{claim.review.note}</p>
                   ) : (
@@ -76,6 +74,13 @@ export default function ClaimDetails({ claim, sidebar }) {
           </div>
         </Card>
       </div>
+
+      <Card className="lg:col-span-2">
+        <CardHeader title="Receipt" />
+        <div className="p-4 sm:p-5">
+          <ReceiptViewer claim={claim} />
+        </div>
+      </Card>
     </div>
   );
 }

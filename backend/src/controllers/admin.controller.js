@@ -12,8 +12,14 @@ export async function getUser(req, res) {
 }
 
 export async function createUser(req, res) {
-  const user = await userService.createUser(req.validated.body);
-  sendSuccess(res, user, { status: 201, message: 'User created successfully' });
+  const result = await userService.createUser(req.validated.body, req.user);
+  // 201 either way: the account exists. The message tells the admin honestly whether the email went out.
+  sendSuccess(res, result, {
+    status: 201,
+    message: result.email.sent
+      ? `Account created and invitation sent to ${result.user.email}.`
+      : `Account created, but the invitation email could not be sent: ${result.email.reason}. You can resend it from Invitations.`,
+  });
 }
 
 export async function updateUser(req, res) {

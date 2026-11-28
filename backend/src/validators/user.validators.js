@@ -23,11 +23,11 @@ const managerId = z.preprocess(
   z.coerce.number().int().positive('Invalid manager').nullable().optional(),
 );
 
+// No password: the invited user chooses one when accepting the invitation.
 export const createUserSchema = z
   .object({
     name: text('Name', { min: 2, max: 100 }),
     email,
-    password,
     role,
     managerId,
   })
@@ -54,5 +54,8 @@ export const updateUserSchema = z
 
 export const listUsersQuery = paginationQuery.extend({
   role: optionalEnum(ROLES, 'role'),
+  status: optionalEnum(['PENDING', 'ACTIVE'], 'status'),
   search: z.string().trim().max(100).optional(),
 });
+
+export { password as passwordSchema };

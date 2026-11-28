@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { LogIn, Receipt } from 'lucide-react';
+import { CheckCircle2, LogIn, Receipt } from 'lucide-react';
 import { Button, ErrorAlert, Field, Input, LoadingState } from '../components/ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { getErrorMessage } from '../services/api.js';
@@ -18,7 +18,9 @@ export default function LoginPage() {
   const { user, initializing, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [form, setForm] = useState({ email: '', password: '' });
+  // Arriving from the Accept Invitation page: pre-fill the email and confirm activation.
+  const activatedEmail = location.state?.activatedEmail;
+  const [form, setForm] = useState({ email: activatedEmail || '', password: '' });
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -59,6 +61,12 @@ export default function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="space-y-5 rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+          {activatedEmail && !submitError && (
+            <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800" role="status">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
+              <p>Your account has been activated. Sign in with your new password.</p>
+            </div>
+          )}
           <ErrorAlert message={submitError} />
           <Field label="Email address" htmlFor="email" error={errors.email}>
             <Input

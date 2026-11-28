@@ -35,4 +35,23 @@ export const env = {
   maxUploadBytes: (Number(process.env.MAX_UPLOAD_MB) || 5) * 1024 * 1024,
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS) || 12,
   authRateLimitMax: Number(process.env.AUTH_RATE_LIMIT_MAX) || 10,
+  inviteRateLimitMax: Number(process.env.INVITE_RATE_LIMIT_MAX) || 20,
+
+  // ---- Email (Gmail SMTP via Nodemailer). Never sent to the frontend. ----
+  smtp: {
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: Number(process.env.SMTP_PORT) || 465,
+    secure: (process.env.SMTP_SECURE ?? 'true').toLowerCase() === 'true',
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
+    from: process.env.SMTP_FROM || '',
+  },
+  appName: process.env.APP_NAME || 'ExpenseFlow',
+  frontendUrl: (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, ''),
+  supportEmail: process.env.SUPPORT_EMAIL || '',
+  invitationTtlHours: Number(process.env.INVITATION_TTL_HOURS) || 24,
+  // Time zone used for dates shown inside emails.
+  timezone: process.env.APP_TIMEZONE || 'Asia/Kolkata',
+  emailWorkerIntervalMs: Number(process.env.EMAIL_WORKER_INTERVAL_MS) || 30_000,
+  emailMaxAttempts: Number(process.env.EMAIL_MAX_ATTEMPTS) || 5,
 };
