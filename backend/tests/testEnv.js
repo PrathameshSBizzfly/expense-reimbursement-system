@@ -22,6 +22,10 @@ export const testEnv = {
   DATABASE_URL: testDatabaseUrl(),
   UPLOAD_DIR: 'tests/.uploads',
   BCRYPT_ROUNDS: '4',
+  // Never call real cloud services from tests, even if .env has the keys.
+  SUPABASE_URL: '',
+  SUPABASE_SERVICE_KEY: '',
+  BREVO_API_KEY: '',
   AUTH_RATE_LIMIT_MAX: '1000',
   INVITE_RATE_LIMIT_MAX: '1000',
   JWT_SECRET: process.env.JWT_SECRET || 'test-secret-that-is-at-least-32-characters-long',

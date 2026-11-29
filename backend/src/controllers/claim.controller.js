@@ -1,7 +1,6 @@
-import fs from 'node:fs';
 import * as claimService from '../services/claim.service.js';
 import * as dashboardService from '../services/dashboard.service.js';
-import { resolveReceiptPath } from '../services/file.service.js';
+import { readReceipt } from '../services/file.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/response.js';
 
@@ -27,8 +26,8 @@ export async function getClaim(req, res) {
 /** Streams the receipt file - only to the owner, the assigned manager, or an admin. */
 export async function getReceipt(req, res, next) {
   const claim = await claimService.getAccessibleClaimRecord(req.user, req.validated.params.id);
-  const fullPath = resolveReceiptPath(claim.receiptPath);
-  if (!fullPath || !fs.existsSync(fullPath)) throw ApiError.notFound('No receipt uploaded for this claim');
+  const receipt = await readReceipt(claim.receiptPath);
+  if (!receipt) throw ApiError.notFound('No receipt uploaded for this claim');
 
   const download = ['1', 'true'].includes(req.validated.query.download);
   const fileName = claim.receiptOriginalName || `receipt-${claim.id}`;
@@ -39,8 +38,10 @@ export async function getReceipt(req, res, next) {
     'Content-Disposition',
     `${download ? 'attachment' : 'inline'}; filename="${fileName.replace(/"/g, '')}"`,
   );
-  // fullPath was already confined to the uploads directory by resolveReceiptPath().
-  res.sendFile(fullPath, { dotfiles: 'allow' }, (err) => {
+  if (receipt.buffer) return res.send(receipt.buffer); // from Supabase Storage
+
+  // receipt.path was already confined to the uploads directory by resolveReceiptPath().
+  res.sendFile(receipt.path, { dotfiles: 'allow' }, (err) => {
     if (err && !res.headersSent) next(ApiError.notFound('Receipt file could not be read'));
   });
 }

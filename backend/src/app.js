@@ -10,6 +10,7 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
+  if (env.trustProxy) app.set('trust proxy', env.trustProxy);
   app.use(helmet());
   app.use(
     cors({

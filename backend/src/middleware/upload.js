@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import multer from 'multer';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
-import { deleteReceiptFile } from '../services/file.service.js';
+import { deleteReceiptFile, storeReceiptFile } from '../services/file.service.js';
 
 const MIME_EXTENSIONS = {
   'image/jpeg': '.jpg',
@@ -66,6 +66,7 @@ export function uploadReceipt(req, res, next) {
         req.file = undefined;
         return next(ApiError.badRequest('The uploaded file content does not match its file type'));
       }
+      await storeReceiptFile(req.file); // moves it to Supabase Storage when configured
       next();
     } catch (err) {
       next(err);

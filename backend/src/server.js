@@ -12,7 +12,7 @@ async function start() {
 
   // Email: report the SMTP status once, then deliver/retry queued emails in the background.
   verifyEmailConnection().then((status) => {
-    console.log(`[email] ${status.ok ? 'SMTP connection OK' : `SMTP not ready: ${status.message}`}`);
+    console.log(`[email] ${status.ok ? status.message : `Email not ready: ${status.message}`}`);
   });
   startOutboxWorker();
   processOutbox().catch((error) => console.error('[email] worker error:', error.message));
