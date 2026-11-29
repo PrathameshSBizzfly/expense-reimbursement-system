@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://expense-api.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://expense-api-7gsw.onrender.com/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
